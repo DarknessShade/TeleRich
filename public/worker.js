@@ -155,6 +155,83 @@ async function serveFile(request, env, name) {
   return new Response(request.method === 'HEAD' ? null : buffer.slice(start, end + 1), { status, headers });
 }
 
+// ---- Scheduled posts (KV binding "FILES", keys "sch:<unix>:<id>", delivered by the cron trigger) ----
+const SCHEDULE_PREFIX = 'sch:';
+const MAX_SCHEDULE_AHEAD = 365 * 24 * 3600;
+const MAX_PER_RUN = 20; // Telegram allows ~20 messages/minute per group
+const SCHEDULE_FIELDS = ['disable_notification', 'protect_content', 'reply_markup', 'reply_parameters', 'message_thread_id'];
+const identityOf = ownerId => ownerId === 'op' ? { operator: true } : { operator: false, user: { id: Number(ownerId) } };
+const plainPreview = rich => String(rich.html ?? rich.markdown ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+async function schedulePost(env, identity, chat, data) {
+  const kv = fileStore(env);
+  const at = Number(data.schedule_at);
+  const now = Math.floor(Date.now() / 1000);
+  if (!Number.isSafeInteger(at) || at < now + 20) throw fail('Choose a send time in the future.');
+  if (at > now + MAX_SCHEDULE_AHEAD) throw fail('Scheduled time is too far ahead (max 1 year).');
+  if (data.ephemeral_message_parameters) throw fail('Ephemeral messages cannot be scheduled.');
+  const rich = validateRich(data.rich_message);
+  const fields = copyFields(data, SCHEDULE_FIELDS);
+  const id = `${SCHEDULE_PREFIX}${String(at).padStart(11, '0')}:${crypto.randomUUID().slice(0, 8)}`;
+  const meta = { at, owner: owner(identity), chat_id: chat.id, title: String(chat.title || chat.username || chat.id).slice(0, 50), thread: fields.message_thread_id ?? null, preview: plainPreview(rich) };
+  await kv.put(id, JSON.stringify({ chat_id: chat.id, rich_message: rich, fields, owner: meta.owner, meta }), { metadata: meta });
+  return { id, ...meta };
+}
+async function scheduleList(env, identity) {
+  const kv = fileStore(env), me = owner(identity), items = [];
+  let cursor;
+  do {
+    const page = await kv.list({ prefix: SCHEDULE_PREFIX, cursor, limit: 1000 });
+    for (const k of page.keys) if (identity.operator || k.metadata?.owner === me) items.push({ id: k.name, ...k.metadata });
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor && items.length < 500);
+  return { items: items.sort((a, b) => a.at - b.at) };
+}
+async function scheduleCancel(env, identity, id) {
+  const kv = fileStore(env);
+  if (typeof id !== 'string' || !id.startsWith(SCHEDULE_PREFIX)) throw fail('Invalid scheduled post.');
+  const { metadata } = await kv.getWithMetadata(id);
+  if (!metadata) throw fail('Scheduled post not found (it may already have been sent).', 404);
+  if (!identity.operator && metadata.owner !== owner(identity)) throw fail('This scheduled post belongs to someone else.', 403);
+  await kv.delete(id);
+  return { id, deleted: true };
+}
+async function deliverScheduled(env, name) {
+  const raw = await env.FILES.get(name);
+  if (!raw) return;
+  await env.FILES.delete(name); // remove first: a post is never sent twice
+  const job = JSON.parse(raw);
+  try {
+    const chat = await authorizeChat(env, identityOf(job.owner), job.chat_id);
+    await telegram(env, 'sendRichMessage', { ...job.fields, chat_id: chat.id, rich_message: validateRich(job.rich_message) });
+  } catch (error) {
+    job.attempts = (job.attempts || 0) + 1;
+    const transient = (!error.status || error.status >= 500 || /retry after/i.test(error.message)) && job.attempts < 3;
+    if (transient) { await env.FILES.put(name, JSON.stringify(job), { metadata: job.meta }); return; }
+    const message = String(error.message || 'Delivery failed.').slice(0, 200);
+    await env.FILES.put(name, JSON.stringify({ ...job, error: message }), { metadata: { ...job.meta, failed: true, error: message }, expirationTtl: FILE_TTL });
+    console.error('TeleRich scheduled post failed:', message);
+    if (job.owner !== 'op') {
+      try { await plain(env, Number(job.owner), `⚠️ ارسال زمان‌بندی‌شده انجام نشد / Scheduled post failed\n\n<code>${escape(message)}</code>`); } catch { /* user may not have started the bot */ }
+    }
+  }
+}
+async function runScheduled(env) {
+  if (!env.FILES) return;
+  const now = Math.floor(Date.now() / 1000);
+  let handled = 0, cursor;
+  outer: do {
+    const page = await env.FILES.list({ prefix: SCHEDULE_PREFIX, cursor, limit: 1000 });
+    for (const key of page.keys) {
+      const at = Number(key.metadata?.at ?? key.name.split(':')[1]);
+      if (at > now) break outer; // keys are sorted by time
+      if (key.metadata?.failed) continue;
+      if (handled++ >= MAX_PER_RUN) break outer;
+      await deliverScheduled(env, key.name);
+    }
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+}
+
 async function webApi(request, env, url) {
   if (request.method !== 'POST') throw fail('POST required.', 405);
   if (Number(request.headers.get('content-length') || 0) > 524288) throw fail('Request too large.', 413);
@@ -188,10 +265,13 @@ async function webApi(request, env, url) {
   }
   if (action === 'files') return listFiles(env, identity, url);
   if (action === 'files_delete') return deleteFiles(env, identity, data.names);
-  if (!['send', 'edit', 'delete', 'channel', 'draft', 'editEphemeralMessageText', 'editEphemeralMessageCaption', 'editEphemeralMessageReplyMarkup', 'deleteEphemeralMessage'].includes(action)) throw fail('Unknown API route.', 404);
+  if (action === 'schedule_list') return scheduleList(env, identity);
+  if (action === 'schedule_cancel') return scheduleCancel(env, identity, data.id);
+  if (!['send', 'schedule', 'edit', 'delete', 'channel', 'draft', 'editEphemeralMessageText', 'editEphemeralMessageCaption', 'editEphemeralMessageReplyMarkup', 'deleteEphemeralMessage'].includes(action)) throw fail('Unknown API route.', 404);
   const chatId = data.chat_id || identity.user?.id;
   const chat = await authorizeChat(env, identity, chatId);
   if (action === 'channel') return { id: chat.id, title: chat.title, type: chat.type };
+  if (action === 'schedule') return schedulePost(env, identity, chat, data);
   if (action === 'send') {
     const fields = copyFields(data, ['disable_notification', 'protect_content', 'ephemeral_message_parameters', 'reply_markup', 'reply_parameters', 'message_thread_id']);
     if (fields.ephemeral_message_parameters && chat.type === 'channel') throw fail('Ephemeral messages are not supported in channels. Use a group.');
@@ -377,6 +457,7 @@ async function onUpdate(update, env, origin) {
 }
 
 export default {
+  async scheduled(event, env, ctx) { ctx.waitUntil(runScheduled(env).catch(error => console.error('TeleRich scheduler error:', error.message))); },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const origin = request.headers.get('Origin');

@@ -6,6 +6,9 @@
   "kv_namespaces": [
     { "binding": "FILES" }
   ],
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
   "observability": {
     "enabled": true
   }
