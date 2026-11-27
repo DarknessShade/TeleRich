@@ -1,4 +1,4 @@
-// TeleRich Studio — Telegram Bot API 10.3
+// TeleRich Studio — Telegram Bot API 10.5
 // Deploy exactly two ES modules: worker.js (entry point) and index.js (exported from Studio).
 // Secrets: BOT_TOKEN, ADMIN_KEY, WEBHOOK_SECRET. Optional: ADMINS_ID="123,456".
 // Media uploads: bind a KV namespace named FILES (declared in wrangler.jsonc; Cloudflare creates it on deploy).
@@ -84,6 +84,18 @@ function validateRich(rich) {
   return rich;
 }
 const copyFields = (source, names) => Object.fromEntries(names.filter(k => source[k] !== undefined).map(k => [k, source[k]]));
+
+// ---- Bot API 10.5: setMySettings + BotFullInfo (getMe) ----
+const SETTINGS_FIELDS = ['supports_inline_queries', 'inline_query_placeholder', 'can_read_all_group_messages', 'can_join_groups', 'has_topics_enabled', 'has_topic_sidebar', 'callback_query_mode', 'needs_inline_query_location'];
+const CALLBACK_MODES = ['default', 'auto', 'inline'];
+async function updateSettings(env, identity, data) {
+  if (!identity.operator) throw fail('Only the operator may change bot settings.', 403);
+  const fields = copyFields(data || {}, SETTINGS_FIELDS);
+  if (fields.callback_query_mode !== undefined && !CALLBACK_MODES.includes(fields.callback_query_mode)) throw fail('callback_query_mode must be default, auto or inline.');
+  if (!Object.keys(fields).length) throw fail('Provide at least one setting: ' + SETTINGS_FIELDS.join(', ') + '.');
+  const changed = await telegram(env, 'setMySettings', fields);
+  return { changed, me: await telegram(env, 'getMe') }; // BotFullInfo
+}
 
 // ---- Media uploads (KV binding "FILES") ----
 const MAX_UPLOAD = 25 * 1024 * 1024;
@@ -255,7 +267,7 @@ async function webApi(request, env, url) {
       { command: 'table', description: 'Table example · نمونه جدول' },
       { command: 'demo', description: 'Full feature demo · دموی کامل' },
       { command: 'setup', description: 'Deployment guide · راهنمای راه‌اندازی' },
-      { command: 'updates', description: 'Bot API 10.3 changes · تازه‌های نسخه' },
+      { command: 'updates', description: 'Bot API 10.5 changes · تازه‌های نسخه' },
       { command: 'webapp', description: 'Open the studio · باز کردن استودیو' },
       { command: 'post', description: 'Channel studio · پست‌ساز کانال' },
       { command: 'whoami', description: 'Your numeric ID · شناسه عددی شما' },
@@ -263,6 +275,7 @@ async function webApi(request, env, url) {
     ] });
     return { webhook, commands };
   }
+  if (action === 'settings') return updateSettings(env, identity, data);
   if (action === 'files') return listFiles(env, identity, url);
   if (action === 'files_delete') return deleteFiles(env, identity, data.names);
   if (action === 'schedule_list') return scheduleList(env, identity);
@@ -299,17 +312,21 @@ function menu(lang, origin) {
     [{ text: fa ? '✨ استودیوی پیام و پست‌ساز' : '✨ Message & channel studio', web_app: { url: origin }, style: 'primary' }],
     [{ text: fa ? '📖 راهنمای متن ریچ' : '📖 Rich text guide', callback_data: `list:${lang}:Rich text:0` }, { text: fa ? '🧩 بلوک‌ها' : '🧩 Blocks', callback_data: `list:${lang}:Blocks:0` }],
     [{ text: fa ? '🖼 راهنمای مدیا' : '🖼 Media guide', callback_data: `list:${lang}:Media:0` }, { text: fa ? '🎨 دمو کامل' : '🎨 Full demo', callback_data: `demo:${lang}:0`, style: 'success' }],
-    [{ text: fa ? '🚀 راه‌اندازی' : '🚀 Deployment', callback_data: `setup:${lang}` }, { text: 'Bot API 10.3', callback_data: `updates:${lang}` }],
+    [{ text: fa ? '🚀 راه‌اندازی' : '🚀 Deployment', callback_data: `setup:${lang}` }, { text: 'Bot API 10.5', callback_data: `updates:${lang}` }],
     [{ text: fa ? '🌐 English' : '🌐 فارسی', callback_data: `home:${fa ? 'en' : 'fa'}` }]
   ] };
 }
 const back = (lang, origin) => ({ inline_keyboard: [[{ text: lang === 'fa' ? '← بازگشت به منو' : '← Back to menu', callback_data: `home:${lang}` }, { text: lang === 'fa' ? 'باز کردن استودیو' : 'Open studio', web_app: { url: origin }, style: 'primary' }]] });
+// Bot API 10.5: with callback_query_mode auto/inline, button presses carry inline_message_id instead of message.
+// `messageId` may be a number, or { inline_message_id } to edit by inline id.
+const target = messageId => messageId && typeof messageId === 'object' ? messageId : messageId ? { message_id: messageId } : null;
 async function plain(env, chatId, text, markup, messageId) {
-  return telegram(env, messageId ? 'editMessageText' : 'sendMessage', { chat_id: chatId, ...(messageId ? { message_id: messageId } : {}), text, parse_mode: 'HTML', reply_markup: markup, link_preview_options: { is_disabled: true } });
+  const ref = target(messageId);
+  return telegram(env, ref ? 'editMessageText' : 'sendMessage', { ...(ref ? (ref.inline_message_id ? ref : { chat_id: chatId, ...ref }) : { chat_id: chatId }), text, parse_mode: 'HTML', reply_markup: markup, link_preview_options: { is_disabled: true } });
 }
 async function home(env, chatId, lang, origin, messageId) {
-  const en = '<b>✨ TeleRich · Rich Message Studio</b>\n\nSend HTML or Markdown to render a rich message with Bot API 10.3.\n\nExplore individual guides, code examples and live demos. Open the studio for button styles, row layout, media and channel publishing.\n\n/start — menu\n/help — guides\n/post — channel studio\n/about — credits';
-  const fa = '<b>✨ TeleRich · استودیوی پیام ریچ</b>\n\nمتن HTML یا Markdown بفرستید تا با Bot API 10.3 به پیام ریچ تبدیل شود.\n\nراهنمای هر قابلیت، نمونه کد و دموی زنده در دسترس است. برای تنظیم رنگ و ردیف دکمه، مدیا و ارسال به کانال، استودیو را باز کنید.\n\n/start — منو\n/help — راهنما\n/post — پست‌ساز\n/about — درباره';
+  const en = '<b>✨ TeleRich · Rich Message Studio</b>\n\nSend HTML or Markdown to render a rich message with Bot API 10.5.\n\nExplore individual guides, code examples and live demos. Open the studio for button styles, row layout, media and channel publishing.\n\n/start — menu\n/help — guides\n/post — channel studio\n/about — credits';
+  const fa = '<b>✨ TeleRich · استودیوی پیام ریچ</b>\n\nمتن HTML یا Markdown بفرستید تا با Bot API 10.5 به پیام ریچ تبدیل شود.\n\nراهنمای هر قابلیت، نمونه کد و دموی زنده در دسترس است. برای تنظیم رنگ و ردیف دکمه، مدیا و ارسال به کانال، استودیو را باز کنید.\n\n/start — منو\n/help — راهنما\n/post — پست‌ساز\n/about — درباره';
   const text = en + '\n\n〰️〰️〰️〰️〰️〰️〰️〰️\n\n' + fa;
   return plain(env, chatId, text, menu(lang, origin), messageId);
 }
@@ -343,7 +360,7 @@ async function sendList(env, chatId, lang, group, offset, origin, messageId) {
   if (offset + 8 < list.length) nav.push({ text: '→', callback_data: `list:${lang}:${group}:${offset + 8}`, style: 'primary' });
   if (nav.length) keyboard.push(nav);
   keyboard.push(back(lang, origin).inline_keyboard[0]);
-  return plain(env, chatId, `<b>${escape(group)} · Bot API 10.3</b>\n\n${lang === 'fa' ? 'برای توضیح و نمونه، یک قابلیت انتخاب کنید.' : 'Choose a feature for its explanation and example.'}`, { inline_keyboard: keyboard }, messageId);
+  return plain(env, chatId, `<b>${escape(group)} · Bot API 10.5</b>\n\n${lang === 'fa' ? 'برای توضیح و نمونه، یک قابلیت انتخاب کنید.' : 'Choose a feature for its explanation and example.'}`, { inline_keyboard: keyboard }, messageId);
 }
 async function sendGuide(env, chatId, lang, index, origin, messageId) {
   const guide = guides[index];
@@ -361,7 +378,8 @@ async function sendDemo(env, chatId, lang, offset, origin, messageId) {
   const reply_markup = { inline_keyboard: [...(nav.length ? [nav] : []), ...back(lang, origin).inline_keyboard] };
   // Bot API 10.2+: editMessageText accepts rich_message, so paging through the demo edits
   // the same message instead of sending a new one each time next/back is pressed.
-  return telegram(env, messageId ? 'editMessageText' : 'sendRichMessage', { chat_id: chatId, ...(messageId ? { message_id: messageId } : {}), rich_message, reply_markup });
+  const ref = target(messageId);
+  return telegram(env, ref ? 'editMessageText' : 'sendRichMessage', { ...(ref ? (ref.inline_message_id ? ref : { chat_id: chatId, ...ref }) : { chat_id: chatId }), rich_message, reply_markup });
 }
 async function sendSetup(env, chatId, lang, origin, messageId) {
   const text = '<b>TeleRich · Deployment / راه‌اندازی</b>\n\n' + setup.map((s, i) => `<b>${i + 1}. ${escape(s[lang === 'fa' ? 1 : 0])}</b>\n${escape(s[lang === 'fa' ? 3 : 2])}`).join('\n\n');
@@ -369,7 +387,7 @@ async function sendSetup(env, chatId, lang, origin, messageId) {
 }
 async function sendUpdates(env, chatId, lang, origin, messageId) {
   const release = releases[0];
-  const text = `<b>Bot API ${release.version} · ${release.date}</b>\n\n` + release.items.map(item => `<b>${escape(item[0])}</b>\n${escape(item[lang === 'fa' ? 2 : 1])}`).join('\n\n') + '\n\n<a href="https://core.telegram.org/bots/api#august-24-2026">Official changelog</a>';
+  const text = `<b>Bot API ${release.version} · ${release.date}</b>\n\n` + release.items.map(item => `<b>${escape(item[0])}</b>\n${escape(item[lang === 'fa' ? 2 : 1])}`).join('\n\n') + '\n\n<a href="https://core.telegram.org/bots/api#${release.anchor}">Official changelog</a>';
   return plain(env, chatId, text, back(lang, origin), messageId);
 }
 async function sendWebapp(env, chatId, lang, origin) {
@@ -388,7 +406,13 @@ async function onUpdate(update, env, origin) {
   const callback = update.callback_query;
   const message = callback?.message || update.message;
   const user = callback?.from || update.message?.from;
-  if (!user || !message) return;
+  // Bot API 10.5: callback presses may arrive with inline_message_id and no message (callback_query_mode auto/inline).
+  const inlineId = callback && !callback.message ? callback.inline_message_id : undefined;
+  if (!user || (!message && !inlineId)) return;
+  // 10.5: WriteAccessAllowed.inviter — a bot owner invited this user via t.me/botinvite/<bot>.
+  if (message?.write_access_allowed && message.chat.type === 'private' && allowed(env, user.id)) {
+    return home(env, message.chat.id, user.language_code?.startsWith('fa') ? 'fa' : 'en', origin);
+  }
   // /whoami is exempt: it is how an owner discovers a user's numeric ID before adding it to ADMINS_ID.
   if (!callback && message.chat.type === 'private' && (message.text || '').split(' ')[0] === '/whoami') {
     return sendWhoami(env, message.chat.id, user.language_code?.startsWith('fa') ? 'fa' : 'en', origin, user);
@@ -399,23 +423,25 @@ async function onUpdate(update, env, origin) {
     return;
   }
   // Interactive menus are private-chat only; a bot must not expose another user's draft to a group.
-  if (message.chat.type !== 'private') return;
-  const chatId = message.chat.id;
+  if (message && message.chat.type !== 'private') return;
+  const chatId = message ? message.chat.id : user.id; // inline presses: the user's own private chat
+  const messageRef = message ? message.message_id : { inline_message_id: inlineId };
   const detectedLang = user.language_code?.startsWith('fa') ? 'fa' : 'en';
   if (callback) {
     const [action, rawLang, arg, page] = (callback.data || '').split(':');
     const lang = rawLang === 'fa' ? 'fa' : 'en';
     await telegram(env, 'answerCallbackQuery', { callback_query_id: callback.id, text: ['home','list','guide','render','demo','setup','updates','publish','edit','delete'].includes(action) ? undefined : `Callback: ${callback.data || ''}` });
-    if (action === 'home') return home(env, chatId, lang, origin, message.message_id);
-    if (action === 'list') return sendList(env, chatId, lang, ['Rich text','Blocks','Media'].includes(arg) ? arg : 'Rich text', Number(page) || 0, origin, message.message_id);
-    if (action === 'guide') return sendGuide(env, chatId, lang, Number(arg), origin, message.message_id);
+    if (inlineId && ['render', 'publish', 'edit', 'delete'].includes(action)) return plain(env, chatId, lang === 'fa' ? 'این عملیات در حالت اینلاین پشتیبانی نمی‌شود؛ از چت خصوصی با ربات استفاده کنید.' : 'This action is not available for inline-mode buttons; use your private chat with the bot.', back(lang, origin), messageRef);
+    if (action === 'home') return home(env, chatId, lang, origin, messageRef);
+    if (action === 'list') return sendList(env, chatId, lang, ['Rich text','Blocks','Media'].includes(arg) ? arg : 'Rich text', Number(page) || 0, origin, messageRef);
+    if (action === 'guide') return sendGuide(env, chatId, lang, Number(arg), origin, messageRef);
     if (action === 'render') {
       const guide = guides[Number(arg)];
       if (guide) return telegram(env, 'sendRichMessage', { chat_id: chatId, rich_message: { markdown: guide.code }, reply_markup: back(lang, origin) });
     }
-    if (action === 'demo') return sendDemo(env, chatId, lang, Number(arg) || 0, origin, message.message_id);
-    if (action === 'setup') return sendSetup(env, chatId, lang, origin, message.message_id);
-    if (action === 'updates') return sendUpdates(env, chatId, lang, origin, message.message_id);
+    if (action === 'demo') return sendDemo(env, chatId, lang, Number(arg) || 0, origin, messageRef);
+    if (action === 'setup') return sendSetup(env, chatId, lang, origin, messageRef);
+    if (action === 'updates') return sendUpdates(env, chatId, lang, origin, messageRef);
     if (action === 'publish' || action === 'edit') {
       const label = action === 'publish' ? (lang === 'fa' ? 'آدرس @کانال یا شناسه -100… را در پاسخ بفرستید. شما و ربات باید مدیر باشید.' : 'Reply with the destination @channel or -100… ID. You and the bot must be administrators.') : (lang === 'fa' ? 'متن جدید HTML یا Markdown را در پاسخ بفرستید.' : 'Reply with your replacement HTML or Markdown.');
       return plain(env, chatId, `${label}\n\n<code>TR:${action}:${arg}:${lang}</code>`, { force_reply: true, selective: true });
@@ -473,7 +499,7 @@ export default {
       ctx.waitUntil(onUpdate(update, env, url.origin).catch(async error => {
         // Log no tokens or source content. User-facing API errors help diagnose unsupported markup/media.
         console.error('TeleRich update error:', error.message);
-        const chat = update.message?.chat || update.callback_query?.message?.chat;
+        const chat = update.message?.chat || update.callback_query?.message?.chat || (update.callback_query?.inline_message_id ? { type: 'private', id: update.callback_query.from.id } : undefined);
         if (chat?.type === 'private') {
           try { await plain(env, chat.id, `⚠️ ${escape(error.message)}\n\n/help — menu / راهنما`); } catch { /* Telegram may be unavailable; keep webhook acknowledged. */ }
         }

@@ -17,7 +17,7 @@
 [![Live Demo Bot](https://img.shields.io/badge/Telegram-%40MarkdownRenderBot-26A5E4?logo=telegram&logoColor=white)](https://t.me/MarkdownRenderBot)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 [![Cloudflare Workers](https://img.shields.io/badge/Runs%20on-Cloudflare%20Workers-F6821F?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
-[![Bot API](https://img.shields.io/badge/Telegram%20Bot%20API-10.3-26A5E4)](https://core.telegram.org/bots/api)
+[![Bot API](https://img.shields.io/badge/Telegram%20Bot%20API-10.5-26A5E4)](https://core.telegram.org/bots/api)
 
 [English](#-english) — [فارسی](#-فارسی)
 
@@ -25,11 +25,19 @@
 
 ---
 
+### 🆕 Bot API 10.5 (November 22, 2026)
+
+- **`setMySettings`** — operator-only route `POST /api/settings` (Bearer `ADMIN_KEY`) accepting `supports_inline_queries`, `inline_query_placeholder`, `can_read_all_group_messages`, `can_join_groups`, `has_topics_enabled`, `has_topic_sidebar`, `callback_query_mode` (`default` / `auto` / `inline`). Returns the updated `BotFullInfo` from `getMe`.
+- **Inline-message callbacks** — button presses that arrive with `inline_message_id` instead of `message` are handled and edited in place.
+- **`WriteAccessAllowed.inviter`** — users invited via `t.me/botinvite/<bot>` get the welcome menu.
+- **Expandable block quotations** now hold nested `blocks`; guide, templates and release notes updated.
+- ⚠️ Exact `setMySettings` parameter names were taken from third-party library changelogs; verify against the official docs.
+
 ## 🇮🇷 فارسی
 
 ### 📌 این پروژه چیست؟
 
-**TeleRich** یک ربات و استودیوی تحت‌وب برای ساخت **پیام‌های ریچ تلگرام (Rich Message)** است که **تماماً روی Cloudflare Workers** اجرا می‌شود — بدون سرور، بدون دیتابیس، بدون هیچ زیرساخت اضافه‌ای. کافی است متن ساده به‌صورت **Markdown** یا **HTML** بفرستید تا فوراً به یک پیام ریچ و فرمت‌شده در تلگرام تبدیل شود (بر پایه‌ی [Telegram Bot API نسخه‌ی ۱۰.۳](https://core.telegram.org/bots/api#rich-message-formatting-options) که امکانات فرمت‌بندی پیشرفته‌ای مثل بلوک‌ها، دکمه‌های ریچ و پیام‌های زودگذر را اضافه کرده است).
+**TeleRich** یک ربات و استودیوی تحت‌وب برای ساخت **پیام‌های ریچ تلگرام (Rich Message)** است که **تماماً روی Cloudflare Workers** اجرا می‌شود — بدون سرور، بدون دیتابیس، بدون هیچ زیرساخت اضافه‌ای. کافی است متن ساده به‌صورت **Markdown** یا **HTML** بفرستید تا فوراً به یک پیام ریچ و فرمت‌شده در تلگرام تبدیل شود (بر پایه‌ی [Telegram Bot API نسخه‌ی ۱۰.۵](https://core.telegram.org/bots/api#rich-message-formatting-options) که امکانات فرمت‌بندی پیشرفته‌ای مثل بلوک‌ها، دکمه‌های ریچ و پیام‌های زودگذر را اضافه کرده است).
 
 می‌توانید ربات زنده و آماده‌ی پروژه را همین حالا امتحان کنید: **[@MarkdownRenderBot](https://t.me/MarkdownRenderBot)**
 
@@ -52,6 +60,8 @@
 
 **۳. انتشار در کانال/گروه**
 - از داخل استودیو می‌توانید مستقیماً پست بسازید و در **کانال یا گروه** منتشر کنید؛ پیش از انتشار بررسی می‌شود که هم شما و هم ربات ادمین مقصد باشید و ربات اجازه‌ی ارسال پست داشته باشد.
+- **زمان‌بندی ارسال:** با روشن کردن «ارسال به کانال» و انتخاب کانال/گروه، آیکون ساعت ⏰ ظاهر می‌شود. اگر زمان تنظیم نکنید پست همان لحظه ارسال می‌شود؛ اگر زمان بزنید پست در همان تاریخ و ساعت (با دقت حدود یک دقیقه) منتشر می‌شود. لیست پست‌های زمان‌بندی‌شده را هم می‌توانید ببینید و لغو کنید. این قابلیت از Cron Trigger (هر دقیقه) و همان KV با نام `FILES` استفاده می‌کند (در `wrangler.jsonc` تعریف شده است).
+- **تاپیک گروه:** هنگام افزودن گروه می‌توانید «شناسه تاپیک» را وارد کنید (یا لینک `t.me/c/…`)؛ برای گروه بدون تاپیک آن را خالی بگذارید. برای چند تاپیک، همان گروه را با شناسه‌های مختلف ثبت کنید.
 
 **۴. امنیت و کنترل دسترسی**
 - احراز هویت Mini App با اعتبارسنجی **HMAC-SHA256** روی `initData` تلگرام (با انقضای یک‌ساعته) — دقیقاً طبق مستندات رسمی تلگرام.
@@ -69,7 +79,7 @@
 ### 🎯 این پروژه به چه دردی می‌خورد؟
 
 - مدیران کانال و گروه‌های تلگرامی که می‌خواهند پست‌های زیبا و فرمت‌شده (با دکمه، مدیا، جدول) بدون دردسر کدنویسی بسازند.
-- توسعه‌دهنده‌هایی که می‌خواهند یاد بگیرند Rich Message تلگرام (Bot API 10.3) دقیقاً چگونه کار می‌کند — راهنمای هر ویژگی همراه با نمونه‌کد HTML/Markdown در خود ربات موجود است.
+- توسعه‌دهنده‌هایی که می‌خواهند یاد بگیرند Rich Message تلگرام (Bot API 10.5) دقیقاً چگونه کار می‌کند — راهنمای هر ویژگی همراه با نمونه‌کد HTML/Markdown در خود ربات موجود است.
 - کسانی که به دنبال یک نمونه‌ی واقعی و production-ready از **بات تلگرامی روی Cloudflare Workers** با Mini App، webhook امن و بدون سرور هستند.
 
 ### 🚀 نصب و راه‌اندازی (حتی فقط با گوشی!)
@@ -162,7 +172,7 @@ TeleRich/
 
 ### 📌 What is this project?
 
-**TeleRich** is a bot and web studio for building **Telegram Rich Messages** that runs **entirely on Cloudflare Workers** — no server, no database, no extra infrastructure. Send plain **Markdown** or **HTML** and get back an instantly rendered, fully formatted Telegram message, built on top of [Telegram Bot API 10.3](https://core.telegram.org/bots/api#rich-message-formatting-options) and its rich-message formatting options (structured blocks, rich buttons, ephemeral messages, and more).
+**TeleRich** is a bot and web studio for building **Telegram Rich Messages** that runs **entirely on Cloudflare Workers** — no server, no database, no extra infrastructure. Send plain **Markdown** or **HTML** and get back an instantly rendered, fully formatted Telegram message, built on top of [Telegram Bot API 10.5](https://core.telegram.org/bots/api#rich-message-formatting-options) and its rich-message formatting options (structured blocks, rich buttons, ephemeral messages, and more).
 
 Try the live demo bot right now: **[@MarkdownRenderBot](https://t.me/MarkdownRenderBot)**
 
@@ -185,6 +195,8 @@ Try the live demo bot right now: **[@MarkdownRenderBot](https://t.me/MarkdownRen
 
 **3. Channel & group publishing**
 - Compose a post in the studio and publish it straight to a **channel or group**; TeleRich verifies both you and the bot are administrators of the destination and that the bot has permission to post before publishing.
+- **Scheduled posts:** turn on “Send to channel” and pick a channel/group — a clock ⏰ icon appears. Leave it unset and the post is sent immediately; set a date/time and it is published then (within about a minute). You can list and cancel scheduled posts. Delivery uses a Cron Trigger (every minute) and the same `FILES` KV namespace (both declared in `wrangler.jsonc`).
+- **Group topics:** when adding a group you can enter an optional **Topic ID** (or paste a `t.me/c/…` link); leave it empty for channels and groups without topics. Register the same group several times with different topic IDs to post in multiple topics.
 
 **4. Security & access control**
 - Mini App authentication verified via **HMAC-SHA256** validation of Telegram's `initData` (with a one-hour expiry), following Telegram's official Mini App auth spec.
@@ -202,7 +214,7 @@ Try the live demo bot right now: **[@MarkdownRenderBot](https://t.me/MarkdownRen
 ### 🎯 What is it useful for?
 
 - Channel/group admins who want polished, formatted posts (with buttons, media, tables) without writing any code.
-- Developers who want a hands-on way to learn exactly how Telegram Rich Messages (Bot API 10.3) work — every feature has an in-bot guide with matching HTML/Markdown code.
+- Developers who want a hands-on way to learn exactly how Telegram Rich Messages (Bot API 10.5) work — every feature has an in-bot guide with matching HTML/Markdown code.
 - Anyone looking for a real, production-shaped example of a **Telegram bot on Cloudflare Workers**, complete with a Mini App, a secured webhook, and zero servers.
 
 ### 🚀 Installation & setup (mobile-friendly, no computer required)
