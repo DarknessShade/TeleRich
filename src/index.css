@@ -40,3 +40,13 @@
 .scheduled-item.failed{border-color:#a8505a}
 .scheduled-item.failed p{color:#e08a94;white-space:normal}
 .persian .schedule-chip{margin-right:0}
+
+
+
+.pending-posts{border-top:1px solid var(--border);padding:13px 17px 15px}.pending-head{display:flex;align-items:center;gap:7px;font-size:10px;font-weight:550;color:#bdc7d1;margin-bottom:10px}.pending-head>svg{color:var(--mint)}.pending-head>span{font-size:8px;color:var(--mint);background:var(--mint-dark);border-radius:10px;padding:1px 6px}.pending-posts .scheduled-list{margin-top:0;max-height:190px}.pending-posts .scheduled-item{padding:8px 10px;gap:4px}.pending-posts .scheduled-item>div{margin-inline-end:auto}.scheduled-item.editing{border-color:var(--mint)}.tiny-action{width:24px;height:24px;flex-shrink:0}.tiny-action:hover{color:var(--mint)}.tiny-action.danger-hover:hover{color:#ed9193}
+
+.button.primary{color:var(--mint-ink,#13372a)}.button.primary:hover{background:var(--mint-hover,#8df4d0)}.toggle.on{background:var(--mint);border-color:var(--mint-hover,#7fe5bf)}.toggle.on>span{background:var(--mint-ink,#183e30)}
+.setting-row>.hue-control{flex:0 0 auto;display:flex;align-items:center;gap:10px}.hue-slider{-webkit-appearance:none;appearance:none;width:150px;height:6px;padding:0;border:0;border-radius:6px;cursor:pointer;outline:none;background:linear-gradient(90deg,hsl(0 85% 60%),hsl(60 85% 55%),hsl(120 75% 50%),hsl(180 80% 50%),hsl(240 85% 65%),hsl(300 80% 60%),hsl(360 85% 60%))}.hue-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:15px;height:15px;border-radius:50%;background:var(--hue-thumb,#fff);border:2px solid #fff;box-shadow:0 1px 5px #0006;cursor:grab}.hue-slider::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:var(--hue-thumb,#fff);border:2px solid #fff;box-shadow:0 1px 5px #0006;cursor:grab}.hue-slider:active::-webkit-slider-thumb{cursor:grabbing}.hue-slider:focus-visible{box-shadow:0 0 0 3px #ffffff22}
+
+.mobile-menu{display:inline-flex;margin-inline-end:6px}
+@media(min-width:761px){.sidebar{transition:transform .25s}.app.nav-collapsed .sidebar{transform:translateX(-100%)}.app.nav-collapsed .main-shell{margin-left:0}}
