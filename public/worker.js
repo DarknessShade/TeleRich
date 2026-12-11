@@ -207,6 +207,15 @@ async function scheduleCancel(env, identity, id) {
   await kv.delete(id);
   return { id, deleted: true };
 }
+async function scheduleGet(env, identity, id) {
+  const kv = fileStore(env);
+  if (typeof id !== 'string' || !id.startsWith(SCHEDULE_PREFIX)) throw fail('Invalid scheduled post.');
+  const raw = await kv.get(id);
+  if (!raw) throw fail('Scheduled post not found (it may already have been sent).', 404);
+  const job = JSON.parse(raw);
+  if (!identity.operator && job.owner !== owner(identity)) throw fail('This scheduled post belongs to someone else.', 403);
+  return { id, ...job.meta, chat_id: job.chat_id, rich_message: job.rich_message, fields: job.fields || {} };
+}
 async function deliverScheduled(env, name) {
   const raw = await env.FILES.get(name);
   if (!raw) return;
@@ -280,6 +289,7 @@ async function webApi(request, env, url) {
   if (action === 'files_delete') return deleteFiles(env, identity, data.names);
   if (action === 'schedule_list') return scheduleList(env, identity);
   if (action === 'schedule_cancel') return scheduleCancel(env, identity, data.id);
+  if (action === 'schedule_get') return scheduleGet(env, identity, data.id);
   if (!['send', 'schedule', 'edit', 'delete', 'channel', 'draft', 'editEphemeralMessageText', 'editEphemeralMessageCaption', 'editEphemeralMessageReplyMarkup', 'deleteEphemeralMessage'].includes(action)) throw fail('Unknown API route.', 404);
   const chatId = data.chat_id || identity.user?.id;
   const chat = await authorizeChat(env, identity, chatId);
@@ -455,7 +465,7 @@ async function onUpdate(update, env, origin) {
   const text = message.text || '';
   const command = text.split(' ')[0];
   if (['/start','/help','/post'].includes(command)) return home(env, chatId, detectedLang, origin);
-  if (command === '/about') return plain(env, chatId, '<b>TeleRich · DarknessShade</b>\n\n<a href="https://github.com/DarknessShade/TeleRich">GitHub</a>\n<a href="https://t.me/Paradise_Of_Freedom">Paradise Of Freedom</a>\n<a href="https://t.me/ConfigWireguard">ConfigWireguard</a>', back(detectedLang, origin));
+  if (command === '/about') return plain(env, chatId, '<b>TeleRich · DarknessShade · ÐΛɌ₭ᑎΞ𐒡𐒡</b>\n\n<a href="https://github.com/DarknessShade/TeleRich">GitHub</a>\n<a href="https://t.me/Paradise_Of_Freedom">Paradise Of Freedom</a>\n<a href="https://t.me/ConfigWireguard">ConfigWireguard</a>', back(detectedLang, origin));
   if (command === '/whoami') return sendWhoami(env, chatId, detectedLang, origin, user);
   if (command === '/guide' || command === '/markdown') return sendList(env, chatId, detectedLang, 'Rich text', 0, origin);
   if (command === '/html') return sendList(env, chatId, detectedLang, 'Blocks', 0, origin);
