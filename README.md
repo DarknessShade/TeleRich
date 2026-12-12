@@ -4,15 +4,10 @@
 
 <img src="assets/hero.svg" alt="TeleRich — Rich Markdown & HTML messages for Telegram, on Cloudflare Workers" width="100%" />
 
+<img src="assets/TeleRich-intro.svg" alt="TeleRich — Rich Markdown & HTML messages for Telegram, on Cloudflare Workers" width="100%" />
+
 <br/>
 
-<div align="center">
-
-<a href="https://t.me/Paradise_Of_Freedom"><img src="assets/cta-telegram-channel.svg" alt="Join @Paradise_Of_Freedom" width="25%" /></a>
-<a href="https://github.com/DarknessShade/TeleRich"><img src="assets/cta-star.svg" alt="Star TeleRich on GitHub" width="25%" /></a>
-<a href="https://t.me/MarkdownRenderBot"><img src="assets/cta-telegram-bot.svg" alt="Try @MarkdownRenderBot" width="25%" /></a>
-
-</div>
 
 [![Live Demo Bot](https://img.shields.io/badge/Telegram-%40MarkdownRenderBot-26A5E4?logo=telegram&logoColor=white)](https://t.me/MarkdownRenderBot)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
@@ -300,6 +295,15 @@ Released under the **MIT License** — free to use, modify, and distribute; cred
 [⬆ Back to top](#-english)
 
 </div>
+
+<div align="center">
+
+<a href="https://t.me/Paradise_Of_Freedom"><img src="assets/cta-telegram-channel.svg" alt="Join @Paradise_Of_Freedom" width="25%" /></a>
+<a href="https://github.com/DarknessShade/TeleRich"><img src="assets/cta-star.svg" alt="Star TeleRich on GitHub" width="25%" /></a>
+<a href="https://t.me/MarkdownRenderBot"><img src="assets/cta-telegram-bot.svg" alt="Try @MarkdownRenderBot" width="25%" /></a>
+
+</div>
+
 
 ### 📄 لایسنس و اعتبارات
 
