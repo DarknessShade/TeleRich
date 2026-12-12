@@ -2,8 +2,6 @@
 
 <div align="center">
 
-<img src="assets/hero.svg" alt="TeleRich — Rich Markdown & HTML messages for Telegram, on Cloudflare Workers" width="100%" />
-
 <img src="assets/TeleRich-intro.svg" alt="TeleRich — Rich Markdown & HTML messages for Telegram, on Cloudflare Workers" width="100%" />
 
 <br/>
@@ -14,7 +12,7 @@
 [![Cloudflare Workers](https://img.shields.io/badge/Runs%20on-Cloudflare%20Workers-F6821F?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
 [![Bot API](https://img.shields.io/badge/Telegram%20Bot%20API-10.5-26A5E4)](https://core.telegram.org/bots/api)
 
-[English](#-english) — [فارسی](#-فارسی)
+[🇬🇧 English](#-english) — [🇮🇷 فارسی](#-فارسی)
 
 </div>
 
@@ -155,13 +153,16 @@ TeleRich/
 
 ⭐ اگر این پروژه به کارتان آمد، حتماً یک ستاره بدهید: **[github.com/DarknessShade/TeleRich](https://github.com/DarknessShade/TeleRich)**
 
-<div align="right">
-
 [⬆ بازگشت به بالا](#-فارسی)
 
-</div>
 
 ---
+
+<div align="center">
+
+<img src="assets/hero.svg" alt="TeleRich — Rich Markdown & HTML messages for Telegram, on Cloudflare Workers" width="100%" />
+
+</div>
 
 ## 🇬🇧 English
 
@@ -303,14 +304,3 @@ Released under the **MIT License** — free to use, modify, and distribute; cred
 <a href="https://t.me/MarkdownRenderBot"><img src="assets/cta-telegram-bot.svg" alt="Try @MarkdownRenderBot" width="25%" /></a>
 
 </div>
-
-
-### 📄 لایسنس و اعتبارات
-
-این پروژه تحت **لایسنس MIT** منتشر شده — استفاده، تغییر و توزیع آن آزاد است، ولی ذکر منبع باعث خوشحالی‌مون می‌شه. 🙏
-
-**ÐΛɌ₭ᑎΞ𐒡𐒡** — [GitHub](https://github.com/DarknessShade) • [Paradise Of Freedom](https://t.me/Paradise_Of_Freedom) • [ConfigWireguard](https://t.me/ConfigWireguard)
-
-اینم TeleRich نسخه پایتون [TeleRich Python arshiaCP](https://github.com/arshiacomplus/TeleRich)
-
-⭐ اگه پروژه رو دوست داشتید، ستاره بدید: **[github.com/DarknessShade/TeleRich](https://github.com/DarknessShade/TeleRich)**
