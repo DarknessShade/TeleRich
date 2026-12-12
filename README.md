@@ -158,13 +158,13 @@ TeleRich/
 
 ---
 
+## 🇬🇧 English
+
 <div align="center">
 
 <img src="assets/hero.svg" alt="TeleRich — Rich Markdown & HTML messages for Telegram, on Cloudflare Workers" width="100%" />
 
 </div>
-
-## 🇬🇧 English
 
 ### 📌 What is this project?
 
