@@ -14,6 +14,38 @@ export function detectRtl(source: string): boolean {
  for(const ch of text){ if(RTL_CHAR.test(ch)) return true; if(LTR_CHAR.test(ch)) return false; }
  return false;
 }
+// HTML collapses raw newlines into a single space, so in HTML mode every typed line would run
+// together. This turns each newline in the text into <br> (an empty line = one extra <br>, i.e. a
+// visible blank line), while leaving <pre>/math content and structural gaps (lists, tables…) alone.
+const BLOCK_TAGS=new Set(['p','div','h1','h2','h3','h4','h5','h6','ul','ol','li','table','caption','thead','tbody','tfoot','tr','td','th','blockquote','aside','details','summary','hr','pre','figure','figcaption','footer','br','tg-button-row','tg-collage','tg-slideshow','tg-map','tg-math-block','tg-thinking']);
+const RAW_TAGS=new Set(['pre','tg-math','tg-math-block','script','style','textarea']);
+const STRUCTURAL_TAGS=new Set(['ul','ol','table','thead','tbody','tfoot','tr','tg-button-row','tg-collage','tg-slideshow']);
+export function htmlLineBreaks(source: string): string {
+ const parts=source.replace(/\r\n?/g,'\n').split(/(<!--[\s\S]*?-->|<\/?[a-zA-Z][^>]*>)/);
+ const tagInfo=(part:string|undefined)=>{const m=part&&/^<(\/?)([a-zA-Z][\w:-]*)/.exec(part);return m?{closing:!!m[1],name:m[2].toLowerCase(),selfClosing:/\/>$/.test(part as string)}:null;};
+ const isBoundary=(part:string|undefined)=>{if(part===undefined)return true;const t=tagInfo(part);return !!t&&BLOCK_TAGS.has(t.name);};
+ const stack:string[]=[];let raw=0;
+ for(let i=0;i<parts.length;i++){
+  const part=parts[i];
+  if(i%2===1){ // tag or comment
+   const t=tagInfo(part);if(!t||t.selfClosing)continue;
+   if(t.closing){const at=stack.lastIndexOf(t.name);if(at>=0)stack.length=at;if(RAW_TAGS.has(t.name)&&raw>0)raw--;}
+   else if(!['br','hr','img','input'].includes(t.name)){stack.push(t.name);if(RAW_TAGS.has(t.name))raw++;}
+   continue;
+  }
+  if(raw>0||!part.includes('\n'))continue;
+  const top=stack[stack.length-1];
+  if(top&&STRUCTURAL_TAGS.has(top))continue; // whitespace between <li>, <tr>, … is just formatting
+  let text=part;
+  const before=isBoundary(parts[i-1]),after=isBoundary(parts[i+1]);
+  // a newline right after / right before a block tag (or <br>) is just source formatting, not a typed line;
+  // if only whitespace sits between two blocks, that same newline serves both sides (so "\n\n" = one blank line)
+  if(before&&after&&!text.trim())text=text.replace(/^[ \t]*\n/,'');
+  else{if(before)text=text.replace(/^[ \t]*\n/,'');if(after)text=text.replace(/\n[ \t]*$/,'');}
+  parts[i]=text.replace(/[ \t]*\n/g,'<br>');
+ }
+ return parts.join('');
+}
 function Spoiler({children}:{children:React.ReactNode}) { const [open,setOpen]=useState(false); return <button className={'spoiler '+(open?'revealed':'')} onClick={()=>setOpen(!open)} title="Click to reveal">{children}</button>; }
 function MediaImage({src,alt}:{src:string;alt:string}) {const [error,setError]=useState(false);return !error&&src&&!src.includes('telegram.org/example/')?<img src={src} alt={alt||'Message image'} loading="lazy" onError={()=>setError(true)}/>:<div className="media-placeholder"><Image size={28}/><span>{alt||'Your image goes here'}</span><small>Replace the example URL with your media</small></div>;}
 function Slides({items,caption}:{items:React.ReactNode[];caption:React.ReactNode}) {const [active,setActive]=useState(0);return <div className="slideshow">{items[active]}<div className="slide-navigation"><button onClick={()=>setActive((active-1+items.length)%items.length)} aria-label="Previous slide"><ChevronLeft size={15}/></button><span>{active+1} / {items.length}</span><button onClick={()=>setActive((active+1)%items.length)} aria-label="Next slide"><ChevronRight size={15}/></button></div>{caption}</div>;}
@@ -32,7 +64,7 @@ export function RichPreview({source,mode='markdown',onAction=()=>{},rtl='auto'}:
    html=html.replace(/==([^=\n]+)==/g,'<mark>$1</mark>').replace(/\|\|([^|]+)\|\|/g,'<tg-spoiler>$1</tg-spoiler>');
    html=marked.parse(html,{async:false,gfm:true,breaks:true}) as string;
    html+=Object.entries(notes).map(([id,text])=>`<footer id="note-${id}"><sup>${id}</sup> ${text}</footer>`).join('');
-  }
+  } else html=htmlLineBreaks(html);
   html=html.replace(/<(tg-map|tg-emoji|video|audio)([^>]*?)\s*\/>/g,'<$1$2></$1>');
   return Array.from(new DOMParser().parseFromString(html,'text/html').body.childNodes);
  },[source,mode]);
